@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Invisible Hand</title>
+</head>
+<body>
+  <h1>Database sample</h1>
+  {% if error %}
+  <p role="alert">{{ error }}</p>
+  {% else %}
+  <table border="1">
+    <thead><tr><th>CAGE code</th><th>Company</th><th>State</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>{% for value in row %}<td>{{ value if value is not none else '' }}</td>{% endfor %}</tr>
+    {% else %}
+      <tr><td colspan="3">No company records found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</body>
+</html>
