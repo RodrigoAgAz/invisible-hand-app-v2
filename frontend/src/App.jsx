@@ -6,7 +6,7 @@ export default function App() {
     <>
       <h1 style={{ color: 'blue' }}>The Invisible Hand: bid recommendation (v1 model)</h1>
       <BidForm />
-      <h2>Database sample</h2>
+      <h2 style={{ color: "blue" }}>Database sample</h2>
       <DatabaseSample />
     </>
   )
