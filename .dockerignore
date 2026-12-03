@@ -6,3 +6,5 @@ __pycache__
 minimal_flask_app
 mockup
 docs
+frontend/node_modules
+frontend/dist
