@@ -1,7 +1,7 @@
 """The Invisible Hand: Flask backend for the single-page app with the group v1 model.
 
 Routes:
-  GET  /             the page (static/index.html, plain HTML and JavaScript)
+  GET  /             the page: the React app built by Vite into frontend/dist/ (source in frontend/src/)
   GET  /api/sample   three rows from the companies table (needs DATABASE_URL)
   POST /api/predict  one DIBBS line -> predicted winning unit price + bid / no-bid decision
 
@@ -19,11 +19,18 @@ from model.price_model import predict_price
 
 load_dotenv()  # reads DATABASE_URL from .env when running locally; Railway sets it as a variable
 
-app = Flask(__name__, static_folder="static", static_url_path="")
+# `npm run build` in frontend/ writes the React app to frontend/dist/; Flask serves it from there.
+app = Flask(__name__, static_folder="frontend/dist", static_url_path="")
 
 
 @app.get("/")
 def index():
+    if not os.path.isfile(os.path.join(app.static_folder, "index.html")):
+        return (
+            "Frontend not built. In development, open the Vite dev server (cd frontend, npm run dev) "
+            "at http://localhost:5173; or run npm run build in frontend/ and reload this page.",
+            404,
+        )
     return app.send_static_file("index.html")
 
 
