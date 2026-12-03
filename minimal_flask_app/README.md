@@ -24,4 +24,6 @@ Open http://localhost:5000.
 
 Deploy this repository as a service in the same project as the existing Postgres service. Set DATABASE_URL with a Railway variable reference to that Postgres service's DATABASE_URL. Start with `gunicorn app:app` and generate a public domain.
 
-This is the database-only pre-work stage. Fitted-model inference and decision logic must be integrated in a later commit. Database contents and the deployed connection require verification in the target environment.
+## v1 model
+
+`model_v1.json` holds the group v1 model's fitted coefficients, produced by `ml/v1/fit_v1.py` in the model repo (no fitting code here). The page form posts one DIBBS line to `/predict`; the app predicts the winning unit price and applies the decision rule: bid 3% under the predicted price, but only if that is at least landed cost + 5%, otherwise no bid. The database sample still shows when DATABASE_URL is set.
