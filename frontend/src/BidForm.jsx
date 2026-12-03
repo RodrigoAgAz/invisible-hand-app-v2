@@ -35,7 +35,7 @@ export default function BidForm() {
         <p><label>Number of approved sources <input name="n_approved_sources" type="number" step="1" min="0" defaultValue="2" /></label></p>
         <p><label><input name="approved_source_only" type="checkbox" /> Approved source only</label></p>
         <p><label>Your landed cost per unit ($) <input name="landed_cost" type="number" step="0.01" min="0" defaultValue="1000" required /></label></p>
-        <button type="submit">Get bid recommendation</button>
+        <button type="submit" style={{ backgroundColor: 'green', color: 'white' }}>Get bid recommendation</button>
       </form>
       <div id="result" aria-live="polite">
         {result && (result.ok ? <Recommendation d={result.data} /> : result.data.error)}
