@@ -19,23 +19,32 @@
   <div id="result" aria-live="polite"></div>
 
   <h2>Database sample</h2>
-  {% if error %}
-  <p>{{ error }}</p>
-  {% else %}
-  <table border="1">
-    <thead><tr><th>CAGE code</th><th>Company</th><th>State</th></tr></thead>
-    <tbody>
-    {% for row in rows %}
-      <tr>{% for value in row %}<td>{{ value if value is not none else '' }}</td>{% endfor %}</tr>
-    {% else %}
-      <tr><td colspan="3">No company records found.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
+  <div id="sample"><p>Loading…</p></div>
 
   <script>
     const fmt = v => "$" + Number(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+    async function loadSample() {
+      const box = document.getElementById("sample");
+      try {
+        const r = await fetch("/api/sample");
+        const d = await r.json();
+        if (d.error) { box.textContent = d.error; return; }
+        if (!d.rows.length) { box.textContent = "No company records found."; return; }
+        const table = document.createElement("table");
+        table.border = "1";
+        table.innerHTML = "<thead><tr><th>CAGE code</th><th>Company</th><th>State</th></tr></thead>";
+        const body = table.createTBody();
+        for (const row of d.rows) {
+          const tr = body.insertRow();
+          for (const v of [row.cage_code, row.name, row.state]) tr.insertCell().textContent = v ?? "";
+        }
+        box.replaceChildren(table);
+      } catch (e) {
+        box.textContent = "Could not reach the backend.";
+      }
+    }
+
     document.getElementById("line").addEventListener("submit", async (e) => {
       e.preventDefault();
       const f = e.target;
@@ -44,7 +53,7 @@
         n_approved_sources: f.n_approved_sources.value, approved_source_only: f.approved_source_only.checked
       };
       const out = document.getElementById("result");
-      const r = await fetch("predict", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+      const r = await fetch("/api/predict", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
       const d = await r.json();
       if (!r.ok) { out.textContent = d.error; return; }
       out.innerHTML = "<p>Predicted winning unit price: <b>" + fmt(d.predicted_price) + "</b></p>" +
@@ -52,6 +61,8 @@
         (d.decision === "BID" ? " at " + fmt(d.recommended_bid) + " per unit (" + fmt(d.margin_per_unit) + " margin per unit)"
                               : " (a bid 3% under the predicted price would fall below your floor of " + fmt(d.floor) + ")") + "</p>";
     });
+
+    loadSample();
   </script>
 </body>
 </html>
