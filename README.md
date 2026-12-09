@@ -1,15 +1,20 @@
 # The Invisible Hand: app
 
-Single-page app: a React page (built with Vite), a Flask backend, and the team's Postgres database.
-The page shows three rows from the `companies` table and runs the group v1 model: enter one DIBBS line,
-press the button, and the app predicts the winning unit price and recommends bid or no bid.
+Single-page app: a React page (built with Vite), a Flask backend, and the DIBBS award history in Postgres.
+Enter an NSN, quantity and landed cost; the app looks up the NSN's past awards (read-only), predicts the winning
+unit price with an 80% range, and recommends the bid that maximises expected profit (BID / NO BID), with a
+win-probability curve and the last 5 awards.
 
-- `app.py`: Flask backend. `GET /` serves the page, `GET /api/sample` returns the database sample,
-  `POST /api/predict` runs the model.
+Model v2 (tag `v2`): fitted on real DIBBS awards with a time-ordered split; one regression on log price, one
+spread (sigma) for the range and P(win), and a profit-maximising bid. v1 (tag `v1`): synthetic data, kept for
+comparison in the model repo.
+
+- `app.py`: Flask backend. `GET /` serves the page, `POST /api/predict` runs the model,
+  `GET /api/winprob` returns the points of the win-probability curve.
 - `frontend/`: the page, a React app built with Vite (source in `frontend/src/`). `npm run build` writes it to
   `frontend/dist/`, which Flask serves.
-- `model/`: the fitted v1 model (`price_model.py`) and the decision logic (`bid_rules.py`), copied
-  unchanged from the model repo (`invisible-hand-model_GROUP2`, `ml/v1/`). See `model/INTEGRATION.md`.
+- `model/`: the fitted v2 model (`price_model.py`) and the decision logic (`bid_rules.py`), copied
+  unchanged from the model repo (`invisible-hand-model_GROUP2`, `ml/v2/`). See `model/INTEGRATION.md`.
   No fitting code lives in this repo.
 
 ## Run locally
@@ -36,7 +41,7 @@ Open http://localhost:5173. The page reloads as you edit `frontend/src/`, and Vi
 to Flask on port 5000. On a Mac, if port 5000 is taken (AirPlay Receiver), run `PORT=5050 python app.py` in
 terminal 1 and `FLASK_PORT=5050 npm run dev` in terminal 2. Windows PowerShell 5.1 has no `&&`: run
 `cd frontend`, `npm install` and `npm run dev` one at a time.
-Without `DATABASE_URL` the model still works; only the database sample is skipped.
+`DATABASE_URL` must point to a database with the `award_history` table; the app only reads it.
 
 To see the page the way Railway serves it, run `npm run build` in `frontend/` and open http://localhost:5000:
 Flask serves the build from `frontend/dist/`.
@@ -45,14 +50,15 @@ Check the model from another terminal:
 
 ```sh
 curl -s -X POST http://localhost:5000/api/predict -H "Content-Type: application/json" \
-  -d '{"last_price": 1250, "quantity": 10, "n_approved_sources": 2, "landed_cost": 1000}'
+  -d '{"nsn": "2530014705919", "quantity": 10, "landed_cost": 300}'
+curl -s "http://localhost:5000/api/winprob?nsn=2530014705919&quantity=10"
 ```
 
-Expected: predicted price 1249.66, BID at 1212.17.
+An NSN with no award history returns "No price history for this NSN: get a supplier quote first."
 
 ## Railway
 
 Railway builds the `Dockerfile` at the repo root (service Settings: Root Directory empty) in two stages: Node
 builds the React app, then the Python image copies in `frontend/dist/` and runs Flask with gunicorn. Set the variable
-`DATABASE_URL` to `${{Postgres.DATABASE_URL}}`. The container listens on `0.0.0.0` and Railway's `PORT`.
+`DATABASE_URL` to `${{Postgres.DATABASE_URL}}` (the Postgres service that holds `award_history`). The container listens on `0.0.0.0` and Railway's `PORT`.
 Every push to `main` redeploys.
