@@ -13,7 +13,12 @@ export default function BidForm() {
   async function handleSubmit(e) {
     e.preventDefault()
     const f = e.currentTarget
-    const body = { nsn: f.nsn.value, quantity: f.quantity.value, landed_cost: f.landed_cost.value }
+    const body = {
+      nsn: f.nsn.value,
+      quantity: f.quantity.value,
+      landed_cost: f.landed_cost.value,
+      can_supply_approved_source: f.can_supply.checked,
+    }
     const r = await fetch('/api/predict', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -35,6 +40,7 @@ export default function BidForm() {
         <p><label>NSN (13 digits) <input name="nsn" defaultValue="2530-01-470-5919" required /></label></p>
         <p><label>Quantity on this solicitation <input name="quantity" type="number" step="1" min="1" defaultValue="10" required /></label></p>
         <p><label>Your landed cost per unit ($) <input name="landed_cost" type="number" step="0.01" min="0.01" defaultValue="300" required /></label></p>
+        <p><label><input name="can_supply" type="checkbox" /> I can supply a listed approved source's part (needed when the RFQ is approved-source-only)</label></p>
         <button type="submit" style={{ backgroundColor: 'green', color: 'white' }}>Get bid recommendation</button>
       </form>
       <div id="result" aria-live="polite">
@@ -52,10 +58,11 @@ function Recommendation({ d, curve }) {
         Decision: <b>{d.decision}</b>
         {d.decision === 'BID'
           ? ` at ${fmt(d.recommended_bid)} per unit: ${pct(d.p_win)} chance to win, expected profit ${fmt(d.expected_profit_per_unit)} per unit (${fmt(d.expected_profit_line)} for the line)`
-          : ' (no bid at or above your cost + 5% is expected to make at least $50 on this line)'}
+          : ` (${d.reason})`}
       </p>
       <p>Last award: {fmt(d.last_award_price)} on {d.last_award_date}; {d.prior_awards} earlier awards for this NSN.
-        Part type: <b>{d.part_type}</b> (how much its price has moved | how old the last award is).</p>
+        Part type: <b>{d.part_type}</b> (how much its price has moved | how old the last award is | this order vs the last one).
+        Approved source only (latest RFQ): {d.approved_source_only === null ? 'no RFQ on file' : d.approved_source_only ? 'yes' : 'no'}.</p>
       {curve && <WinCurve points={curve} bid={d.recommended_bid} />}
       <h2 style={{ color: 'blue' }}>Last 5 awards</h2>
       <table border="1">

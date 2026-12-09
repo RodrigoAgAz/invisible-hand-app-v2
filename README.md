@@ -6,8 +6,10 @@ unit price with an 80% range, and recommends the bid that maximises expected pro
 win-probability curve and the last 5 awards.
 
 Model v2 (tag `v2`): fitted on real DIBBS awards with a time-ordered split. Each line gets a part type (how much
-its price has moved x how old its last award is); a table of past price moves for that type gives the predicted
-price, the 80% range and P(win); the bid maximises expected profit, NO BID if the line is expected to make under $50. v1 (tag `v1`): synthetic data, kept for
+its price has moved x how old its last award is x this order's size against the last one); a table of past price
+moves for that type gives the predicted price, the 80% range and P(win); the bid maximises expected profit. NO BID
+if the latest RFQ for the NSN is approved-source-only and you have not ticked that you can supply an approved
+source's part, or if the line is expected to make under $50. v1 (tag `v1`): synthetic data, kept for
 comparison in the model repo.
 
 - `app.py`: Flask backend. `GET /` serves the page, `POST /api/predict` runs the model,
