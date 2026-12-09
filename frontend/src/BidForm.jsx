@@ -52,9 +52,10 @@ function Recommendation({ d, curve }) {
         Decision: <b>{d.decision}</b>
         {d.decision === 'BID'
           ? ` at ${fmt(d.recommended_bid)} per unit: ${pct(d.p_win)} chance to win, expected profit ${fmt(d.expected_profit_per_unit)} per unit (${fmt(d.expected_profit_line)} for the line)`
-          : ' (no bid between your cost + 5% and twice the predicted price has a positive expected profit)'}
+          : ' (no bid at or above your cost + 5% is expected to make at least $50 on this line)'}
       </p>
-      <p>Last award: {fmt(d.last_award_price)} on {d.last_award_date}; {d.prior_awards} earlier awards for this NSN.</p>
+      <p>Last award: {fmt(d.last_award_price)} on {d.last_award_date}; {d.prior_awards} earlier awards for this NSN.
+        Part type: <b>{d.part_type}</b> (how much its price has moved | how old the last award is).</p>
       {curve && <WinCurve points={curve} bid={d.recommended_bid} />}
       <h2 style={{ color: 'blue' }}>Last 5 awards</h2>
       <table border="1">

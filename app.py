@@ -2,24 +2,22 @@
 
 Routes:
   GET  /             the page: the React app built by Vite into frontend/dist/ (source in frontend/src/)
-  POST /api/predict  {nsn, quantity, landed_cost} -> predicted price, 80% range, recommended bid, P(win),
-                     expected profit, BID / NO BID, last 5 awards
+  POST /api/predict  {nsn, quantity, landed_cost} -> part type (cell), predicted price, 80% range, recommended bid,
+                     P(win), expected profit, BID / NO BID, last 5 awards
   GET  /api/winprob  ?nsn=...&quantity=... -> P(win) at 25 bids across the 80% range (for the chart)
 
 The NSN's award history is read from the database (DATABASE_URL, read-only). The fitted model and the decision
 logic live in model/ (copied from the model repo). No fitting or evaluation code here.
 """
-import math
 import os
 from datetime import date
-from statistics import median
 
 import psycopg
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 
 from model.bid_rules import decide
-from model.price_model import adjusted_last_price, predict_log_price, price_range_80, win_probability
+from model.price_model import cell, part_facts, price_at_percentile, win_probability
 
 load_dotenv()  # reads DATABASE_URL from .env when running locally; Railway sets it as a variable
 
@@ -63,13 +61,11 @@ def award_history(nsn, today):
 
 
 def line_inputs(data):
-    """Check the line, look up its history and predict. Returns (line, None) or (None, error response)."""
+    """Check the line, look up its history and place it in a cell. Returns (line, None) or (None, error response)."""
     try:
         nsn = str(data["nsn"]).replace("-", "").strip()
         quantity = float(data["quantity"])
-        aso = str(data.get("approved_source_only", False)).lower() in ("true", "1")
-        n_sources = int(data.get("n_approved_sources", 1))
-        if len(nsn) != 13 or not nsn.isdigit() or quantity <= 0 or n_sources < 0:
+        if len(nsn) != 13 or not nsn.isdigit() or quantity <= 0:
             raise ValueError
     except (KeyError, TypeError, ValueError):
         return None, (jsonify(error="Enter a 13-digit NSN and a quantity above 0."), 400)
@@ -81,11 +77,9 @@ def line_inputs(data):
         return None, (jsonify(error="Could not read the award history. Check the service logs."), 503)
     if not history:
         return None, (jsonify(error="No price history for this NSN: get a supplier quote first.", nsn=nsn), 404)
-    last_date = history[0][0]
-    last_price = median(p for d, p, _, _ in history if d == last_date)  # same-day awards: their median
-    pred = predict_log_price(adjusted_last_price(last_price, nsn[:4], last_date, today), quantity, aso, n_sources)
-    return {"nsn": nsn, "quantity": quantity, "pred": pred, "last_price": last_price, "last_date": last_date,
-            "history": history}, None
+    last_price, last_date, volatility = part_facts([(d, p) for d, p, _, _ in history], today)
+    return {"nsn": nsn, "quantity": quantity, "last_price": last_price, "last_date": last_date,
+            "cell": cell(volatility, (today - last_date).days), "history": history}, None
 
 
 @app.post("/api/predict")
@@ -100,16 +94,14 @@ def predict():
     line, err = line_inputs(data)
     if err:
         return err
-    d = decide(line["pred"], landed_cost)
-    low, high = price_range_80(line["pred"])
-    ep = d["expected_profit_per_unit"]
+    last, c = line["last_price"], line["cell"]
     return jsonify(
-        nsn=line["nsn"], predicted_price=round(math.exp(line["pred"]), 2), range_80=[round(low, 2), round(high, 2)],
-        last_award_price=round(line["last_price"], 2), last_award_date=line["last_date"].isoformat(),
-        prior_awards=len(line["history"]), **d,
-        expected_profit_line=round(ep * line["quantity"], 2) if ep is not None else None,
-        last_5_awards=[{"date": a.isoformat(), "unit_price": p, "quantity": q, "contract": c}
-                       for a, p, q, c in line["history"][:5]],
+        nsn=line["nsn"], part_type=c, predicted_price=round(price_at_percentile(last, c, 50), 2),
+        range_80=[round(price_at_percentile(last, c, 10), 2), round(price_at_percentile(last, c, 90), 2)],
+        last_award_price=round(last, 2), last_award_date=line["last_date"].isoformat(),
+        prior_awards=len(line["history"]), **decide(last, c, landed_cost, line["quantity"]),
+        last_5_awards=[{"date": a.isoformat(), "unit_price": p, "quantity": q, "contract": k}
+                       for a, p, q, k in line["history"][:5]],
     )
 
 
@@ -118,9 +110,10 @@ def winprob():
     line, err = line_inputs(request.args)
     if err:
         return err
-    low, high = price_range_80(line["pred"])
+    last, c = line["last_price"], line["cell"]
+    low, high = price_at_percentile(last, c, 10), price_at_percentile(last, c, 90)
     bids = [low + (high - low) * i / 24 for i in range(25)]
-    return jsonify(nsn=line["nsn"], points=[{"bid": round(b, 2), "p_win": round(win_probability(b, line["pred"]), 4)}
+    return jsonify(nsn=line["nsn"], points=[{"bid": round(b, 2), "p_win": round(win_probability(b, last, c), 4)}
                                             for b in bids])
 
 
