@@ -12,6 +12,8 @@ if the latest RFQ for the NSN is approved-source-only and you have not ticked th
 source's part, or if the line is expected to make under $50. v1 (tag `v1`): synthetic data, kept for
 comparison in the model repo.
 
+Full technical specification: `ml/v2/SPEC.md` in the model repo (`invisible-hand-model-v2`).
+
 - `app.py`: Flask backend. `GET /` serves the page, `POST /api/predict` runs the model,
   `GET /api/winprob` returns the points of the win-probability curve.
 - `frontend/`: the page, a React app built with Vite (source in `frontend/src/`). `npm run build` writes it to
